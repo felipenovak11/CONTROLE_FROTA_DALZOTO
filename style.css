@@ -1,0 +1,491 @@
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: 'Lucida Sans', 'Lucida Sans Regular', 'Lucida Grande', 'Lucida Sans Unicode', Geneva, Verdana, sans-serif;
+    background-color: rgb(30, 64, 175);
+    color: #dbe7ff;
+    padding: 20px;
+}
+
+.container {
+    max-width: 1250px;
+    background-color: #103b7a;
+    margin: 30px auto;
+    padding: 25px;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+}
+
+h1 {
+    color: #fbbf24;
+}
+
+form {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+/* Campos em colunas que se ajustam à largura da tela */
+.grade {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 15px;
+}
+
+fieldset.grade {
+    border: 1px solid #3b6cb8;
+    border-radius: 6px;
+    padding: 15px;
+}
+
+legend {
+    font-weight: bold;
+    color: #fbbf24;
+    padding: 0 8px;
+    float: none;
+    width: auto;
+    font-size: 16px;
+    margin-bottom: 0;
+}
+
+.form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+label {
+    font-weight: bold;
+    font-size: 14px;
+}
+
+input,
+select {
+    padding: 10px;
+    border: 1px solid #196dd4;
+    border-radius: 4px;
+    font-size: 16px;
+    background-color: #fff;
+    color: #0f172a;
+}
+
+input:focus,
+select:focus {
+    outline: none;
+    border-color: rgb(25, 185, 25);
+}
+
+#placa {
+    text-transform: uppercase;
+}
+
+button {
+    padding: 10px 15px;
+    font-size: 15px;
+    font-weight: bold;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.btn-primary {
+    background-color: #fbbf24;
+    color: #1c1917;
+}
+
+.btn-primary:hover {
+    background-color: #f59e0b;
+}
+
+.btn-danger {
+    background-color: #dc2626;
+    color: white;
+}
+
+.btn-danger:hover {
+    background-color: #b91c1c;
+}
+
+.resumo-container {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 15px;
+    padding-top: 10px;
+    border-top: 2px solid whitesmoke;
+}
+
+#resumo-frota {
+    font-size: 18px;
+    color: #f1f5f9;
+}
+
+.resumo-filtros {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.tabela-wrap {
+    overflow-x: auto;
+}
+
+table {
+    width: 100%;
+    min-width: 1000px;
+    border-collapse: collapse;
+    margin-top: 10px;
+    color: #1e293b;
+}
+
+th,
+td {
+    border: 1px solid #cbd5e1;
+    padding: 10px;
+    text-align: center;
+    vertical-align: middle;
+}
+
+th {
+    background-color: #1d4ed8;
+    color: #fff;
+}
+
+tbody tr {
+    background-color: #fff;
+}
+
+tbody tr:nth-child(even) {
+    background-color: #f1f5f9;
+}
+
+tbody tr:hover {
+    background-color: #e2e8f0;
+}
+
+/* Placa em destaque */
+.placa-tag {
+    display: inline-block;
+    font-weight: bold;
+    font-size: 18px;
+    letter-spacing: 1px;
+    border: 2px solid #1e293b;
+    border-radius: 4px;
+    padding: 0 8px;
+}
+
+.detalhe {
+    display: block;
+    font-size: 12px;
+    color: #475569;
+}
+
+/* Botões de ação */
+.acoes {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    align-items: stretch;
+    min-width: 130px;
+}
+
+.btn-acao,
+.btn-editar,
+.btn-remover {
+    padding: 5px 10px;
+    font-size: 12px;
+    color: #fff;
+}
+
+.btn-acao {
+    background-color: #1d4ed8;
+}
+
+.btn-acao:hover {
+    background-color: #1e3a8a;
+}
+
+.btn-editar {
+    background-color: #16a34a;
+}
+
+.btn-editar:hover {
+    background-color: #15803d;
+}
+
+.btn-remover {
+    background-color: #dc2626;
+}
+
+.btn-remover:hover {
+    background-color: #9e0b0b;
+}
+
+/* Mensagem quando nenhum item é encontrado */
+.mensagem-vazia {
+    padding: 20px;
+    color: #64748b;
+    font-style: italic;
+    background-color: #fff;
+}
+
+/* Sugestões do campo Placa */
+.autocomplete {
+    position: relative;
+}
+
+.autocomplete input {
+    width: 100%;
+}
+
+.sugestoes {
+    display: none;
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    list-style: none;
+    background-color: #fff;
+    color: #1e293b;
+    border: 1px solid #ccc;
+    border-top: none;
+    border-radius: 0 0 4px 4px;
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+}
+
+.sugestoes.ativo {
+    display: block;
+}
+
+.sugestoes li {
+    padding: 10px;
+    cursor: pointer;
+}
+
+.sugestoes li:hover {
+    background-color: #e2e8f0;
+}
+
+/* ===== Bootstrap: ajustes de convivência com o estilo atual ===== */
+
+.topo {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 20px;
+}
+
+.topo h1 {
+    margin-bottom: 0;
+    text-align: left;
+}
+
+.form-acoes {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.form-acoes .btn-primary {
+    flex: 1;
+}
+
+.btn-cancelar {
+    background-color: #64748b;
+    color: #fff;
+}
+
+.btn-cancelar:hover {
+    background-color: #475569;
+}
+
+.btn-cancelar[hidden] {
+    display: none;
+}
+
+/* Campo com erro de validação */
+input.campo-invalido {
+    border-color: red;
+    box-shadow: 0 0 0 2px rgba(255, 0, 0, 0.25);
+}
+
+button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Linha do caminhão em edição */
+tbody tr.em-edicao {
+    outline: 2px solid rgb(25, 185, 25);
+    outline-offset: -2px;
+}
+
+/* Foco visível para teclado */
+button:focus-visible {
+    outline: 2px solid #fff;
+    outline-offset: 2px;
+}
+
+.btn-close {
+    padding: 0.5em;
+}
+
+.modal .btn {
+    font-weight: bold;
+}
+
+.modal {
+    color: #212529;
+}
+
+.toast {
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+}
+
+/* ===== Celular: formulário em uma coluna e tabela em cartões ===== */
+@media (max-width: 760px) {
+    body {
+        padding: 8px;
+    }
+
+    .container {
+        margin: 8px auto;
+        padding: 14px;
+    }
+
+    h1 {
+        font-size: 1.6rem;
+    }
+
+    /* Alvos de toque maiores (16px evita o zoom automático no iPhone) */
+    input,
+    select,
+    button {
+        min-height: 46px;
+    }
+
+    .resumo-container {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .resumo-filtros {
+        flex-direction: column;
+    }
+
+    .tabela-wrap {
+        overflow: visible;
+    }
+
+    table,
+    tbody {
+        display: block;
+        min-width: 0;
+    }
+
+    thead {
+        display: none;
+    }
+
+    tbody tr {
+        display: block;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        margin-bottom: 12px;
+        padding: 12px;
+    }
+
+    td {
+        display: block;
+        border: 0;
+        border-bottom: 1px solid #e2e8f0;
+        text-align: left;
+        padding: 8px 0;
+    }
+
+    td:last-child {
+        border-bottom: 0;
+    }
+
+    td[data-rotulo]::before {
+        content: attr(data-rotulo);
+        display: block;
+        font-size: 13px;
+        font-weight: bold;
+        color: #1d4ed8;
+    }
+
+    .acoes {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        min-width: 0;
+    }
+
+    .btn-acao,
+    .btn-editar,
+    .btn-remover {
+        padding: 12px 8px;
+        font-size: 14px;
+    }
+
+    .form-acoes button {
+        flex: 1 1 100%;
+    }
+}
+
+@media (max-width: 480px) {
+    .grade {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ===== Login e usuário ===== */
+[hidden] {
+    display: none !important;
+}
+
+.login {
+    max-width: 420px;
+}
+
+.login h1 {
+    margin-bottom: 20px;
+}
+
+.login-erro {
+    color: #fca5a5;
+    min-height: 1.2em;
+}
+
+.usuario {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.usuario .btn-cancelar {
+    padding: 6px 12px;
+}
+
+/* Botão de exportar */
+.btn-exportar {
+    background-color: #1d4ed8;
+    color: #fff;
+}
+
+.btn-exportar:hover {
+    background-color: #1e3a8a;
+}

@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Frota - Caminhões</title>
+
+    <!-- Bootstrap 5 (CSS) -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="style.css">
+</head>
+
+<body>
+
+    <!-- Tela de login (Firebase Authentication) -->
+    <div class="container login" id="tela-login" hidden>
+        <h1>Controle de Frota</h1>
+
+        <form id="login-form" novalidate>
+            <div class="form-group">
+                <label for="login-email">E-mail:</label>
+                <input type="email" id="login-email" autocomplete="username" required>
+            </div>
+
+            <div class="form-group">
+                <label for="login-senha">Senha:</label>
+                <input type="password" id="login-senha" autocomplete="current-password" required>
+            </div>
+
+            <p id="login-erro" class="login-erro" role="alert"></p>
+
+            <button type="submit" class="btn-primary" id="btn-entrar">Entrar</button>
+        </form>
+    </div>
+
+    <div class="container" id="app" hidden>
+        <div class="topo">
+            <h1>Controle de Frota</h1>
+
+            <div class="usuario">
+                <span id="usuario-email"></span>
+                <button type="button" id="btn-sair" class="btn-cancelar">Sair</button>
+            </div>
+
+        </div>
+
+        <form id="caminhao-form" novalidate>
+            <div class="grade">
+                <div class="form-group">
+                    <label for="placa">Placa:</label>
+                    <div class="autocomplete">
+                        <input type="text" id="placa" placeholder="Ex.: ABC1D23" maxlength="8" autocomplete="off"
+                            required>
+                        <ul id="sugestoes" class="sugestoes"></ul>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="modelo">Marca e modelo:</label>
+                    <input type="text" id="modelo" placeholder="Ex.: Volvo FH 540" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="ano">Ano (opcional):</label>
+                    <input type="number" id="ano" min="1980" step="1" inputmode="numeric" placeholder="2021">
+                </div>
+
+                <div class="form-group">
+                    <label for="motorista">Motorista (opcional):</label>
+                    <input type="text" id="motorista" placeholder="Ex.: Carlos Souza">
+                </div>
+
+                <div class="form-group">
+                    <label for="km">Km atual:</label>
+                    <input type="number" id="km" min="0" step="1" inputmode="numeric" placeholder="148200" required>
+                </div>
+            </div>
+
+            <fieldset class="grade">
+                <legend>Revisão</legend>
+
+                <div class="form-group">
+                    <label for="rev-data">Data da última revisão:</label>
+                    <input type="date" id="rev-data" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="rev-km">Km na última revisão:</label>
+                    <input type="number" id="rev-km" min="0" step="1" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="rev-int-km">Revisar a cada (km):</label>
+                    <input type="number" id="rev-int-km" min="1" step="1" value="20000" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="rev-int-mes">Revisar a cada (meses):</label>
+                    <input type="number" id="rev-int-mes" min="1" step="1" value="6" required>
+                </div>
+            </fieldset>
+
+            <fieldset class="grade">
+                <legend>Troca de óleo</legend>
+
+                <div class="form-group">
+                    <label for="oleo-data">Data da última troca:</label>
+                    <input type="date" id="oleo-data" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="oleo-km">Km na última troca:</label>
+                    <input type="number" id="oleo-km" min="0" step="1" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="oleo-int-km">Trocar a cada (km):</label>
+                    <input type="number" id="oleo-int-km" min="1" step="1" value="10000" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="oleo-int-mes">Trocar a cada (meses):</label>
+                    <input type="number" id="oleo-int-mes" min="1" step="1" value="6" required>
+                </div>
+            </fieldset>
+
+            <fieldset class="grade">
+                <legend>Pneus dianteiros</legend>
+
+                <div class="form-group">
+                    <label for="pneu-d-data">Data da última troca:</label>
+                    <input type="date" id="pneu-d-data" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="pneu-d-km">Km na última troca:</label>
+                    <input type="number" id="pneu-d-km" min="0" step="1" inputmode="numeric" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="pneu-d-int-km">Trocar a cada (km):</label>
+                    <input type="number" id="pneu-d-int-km" min="1" step="1" inputmode="numeric" value="100000" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="pneu-d-int-mes">Trocar a cada (meses):</label>
+                    <input type="number" id="pneu-d-int-mes" min="1" step="1" inputmode="numeric" value="24" required>
+                </div>
+            </fieldset>
+
+            <fieldset class="grade">
+                <legend>Pneus traseiros</legend>
+
+                <div class="form-group">
+                    <label for="pneu-t-data">Data da última troca:</label>
+                    <input type="date" id="pneu-t-data" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="pneu-t-km">Km na última troca:</label>
+                    <input type="number" id="pneu-t-km" min="0" step="1" inputmode="numeric" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="pneu-t-int-km">Trocar a cada (km):</label>
+                    <input type="number" id="pneu-t-int-km" min="1" step="1" inputmode="numeric" value="80000" required>
+                </div>
+
+                <div class="form-group">
+                    <label for="pneu-t-int-mes">Trocar a cada (meses):</label>
+                    <input type="number" id="pneu-t-int-mes" min="1" step="1" inputmode="numeric" value="24" required>
+                </div>
+            </fieldset>
+
+            <div class="form-acoes">
+                <button type="submit" class="btn-primary" id="btn-salvar">
+                    Cadastrar caminhão
+                </button>
+
+                <button type="button" id="btn-cancelar-edicao" class="btn-cancelar" hidden>
+                    Cancelar edição
+                </button>
+            </div>
+        </form>
+
+        <div class="resumo-container">
+            <h3 id="resumo-frota">Frota: 0 caminhões</h3>
+
+            <div class="resumo-filtros">
+                <select id="filtro-situacao" aria-label="Filtrar por situação">
+                    <option value="">Todas as situações</option>
+                    <option value="bad">Vencidos</option>
+                    <option value="warn">Atenção</option>
+                    <option value="ok">Em dia</option>
+                </select>
+
+                <button type="button" id="btn-exportar" class="btn-exportar">
+                    Exportar CSV
+                </button>
+
+                <button type="button" id="limpar-tabela" class="btn-danger">
+                    Limpar Tudo
+                </button>
+            </div>
+        </div>
+
+        <div class="tabela-wrap">
+            <table id="tabela-caminhoes">
+                <thead>
+                    <tr>
+                        <th>Caminhão</th>
+                        <th>Km atual</th>
+                        <th>Revisão</th>
+                        <th>Troca de óleo</th>
+                        <th>Pneus dianteiros</th>
+                        <th>Pneus traseiros</th>
+                        <th>Ações</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+
+    <!-- Toasts (avisos rápidos que somem sozinhos) -->
+    <div class="toast-container position-fixed top-0 end-0 p-3" id="toast-container" aria-live="polite"
+        aria-atomic="true"></div>
+
+
+    <!-- Modal de confirmação (substitui o confirm) -->
+    <div class="modal fade" id="modal-confirmacao" tabindex="-1" aria-labelledby="confirmacao-titulo"
+        aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="confirmacao-titulo">Confirmar ação</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body" id="confirmacao-mensagem"></div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-danger" id="confirmacao-ok">Confirmar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Modal para atualizar o km do caminhão -->
+    <div class="modal fade" id="modal-km" tabindex="-1" aria-labelledby="km-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="km-titulo">Atualizar km</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <label for="km-novo" class="form-label" id="km-rotulo">Km atual:</label>
+                    <input type="number" id="km-novo" class="form-control" min="0" step="1">
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="km-ok">Salvar km</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Modal para registrar um serviço feito hoje -->
+    <div class="modal fade" id="modal-servico" tabindex="-1" aria-labelledby="servico-titulo" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title" id="servico-titulo">Registrar serviço feito</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fechar"></button>
+                </div>
+                <div class="modal-body">
+                    <label for="servico-tipo" class="form-label">Qual serviço foi feito?</label>
+                    <select id="servico-tipo" class="form-select"></select>
+                    <p class="mt-3 mb-0" id="servico-rotulo"></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary" id="servico-ok">Registrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <!-- Bootstrap 5 (JS) -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script type="module" src="script.js"></script>
+
+</body>
+
+</html>
