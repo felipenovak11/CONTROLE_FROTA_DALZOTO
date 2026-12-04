@@ -489,3 +489,126 @@ button:focus-visible {
 .btn-exportar:hover {
     background-color: #1e3a8a;
 }
+
+/* ===== Logo da empresa ===== */
+.logo {
+    display: block;
+    background-color: #fff;
+    border-radius: 8px;
+    padding: 8px 12px;
+    height: auto;
+}
+
+.login .logo {
+    width: 220px;
+    max-width: 100%;
+    margin: 0 auto 20px;
+}
+
+.marca {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.logo-pequeno {
+    width: 120px;
+}
+
+/* ===== Serviços de cada caminhão ===== */
+.dica {
+    font-size: 13px;
+    color: #cfe0ff;
+}
+
+#servicos-campos {
+    display: flex;
+    flex-direction: column;
+    gap: 15px;
+}
+
+.celula-servicos {
+    text-align: left;
+    min-width: 260px;
+}
+
+.servico-bloco {
+    padding: 6px 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.servico-bloco:last-child {
+    border-bottom: 0;
+}
+
+.celula-servicos summary {
+    cursor: pointer;
+    font-weight: bold;
+    color: #1d4ed8;
+    padding: 6px 0;
+}
+
+/* ===== Controle de gastos ===== */
+.gastos {
+    margin-top: 35px;
+    padding-top: 20px;
+    border-top: 2px solid whitesmoke;
+}
+
+.gastos h2 {
+    color: #fbbf24;
+    font-size: 1.6rem;
+    margin-bottom: 12px;
+}
+
+.gastos-filtros {
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 12px;
+}
+
+.gastos-resumo {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.gastos-total {
+    font-size: 18px;
+    color: #f1f5f9;
+    margin-right: 8px;
+}
+
+.chip {
+    background-color: #1d4ed8;
+    color: #fff;
+    border-radius: 99px;
+    padding: 3px 12px;
+    font-size: 13px;
+}
+
+#tabela-gastos {
+    min-width: 900px;
+}
+
+@media (max-width: 760px) {
+    .logo-pequeno {
+        width: 96px;
+    }
+
+    .gastos-filtros {
+        flex-direction: column;
+    }
+
+    #tabela-gastos {
+        min-width: 0;
+    }
+
+    .celula-servicos {
+        min-width: 0;
+    }
+}

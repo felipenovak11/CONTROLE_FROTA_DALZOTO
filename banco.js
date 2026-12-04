@@ -17,7 +17,10 @@ import {
     setDoc,
     deleteDoc,
     onSnapshot,
-    writeBatch
+    writeBatch,
+    query,
+    where,
+    getDocs
 } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 import { firebaseConfig } from "./firebase-config.js";
 
@@ -25,6 +28,7 @@ const app = initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 const colecao = collection(db, "caminhoes");
+const colecaoServicos = collection(db, "servicos");
 
 
 // Avisa quando a pessoa entra ou sai (recebe o usuário ou null)
@@ -63,6 +67,10 @@ export async function salvarCaminhao(caminhao, placaAntiga = null) {
         lote.delete(doc(colecao, placaAntiga));
         lote.set(doc(colecao, caminhao.placa), dados);
 
+        // Os gastos do caminhão acompanham a nova placa
+        const registros = await getDocs(query(colecaoServicos, where("placa", "==", placaAntiga)));
+        registros.forEach((d) => lote.update(d.ref, { placa: caminhao.placa }));
+
         await lote.commit();
         return;
     }
@@ -85,4 +93,33 @@ export async function excluirTodos(placas) {
 
         await lote.commit();
     }
+}
+
+
+/* ---------- Serviços feitos e gastos (coleção "servicos") ---------- */
+
+// Recebe todos os registros de serviço sempre que algo muda
+export function observarServicos(aoReceber, aoFalhar) {
+    return onSnapshot(
+        colecaoServicos,
+        (resultado) => aoReceber(resultado.docs.map((d) => ({ ...d.data(), id: d.id }))),
+        aoFalhar
+    );
+}
+
+// Grava o registro do serviço e, se precisar, atualiza o caminhão na mesma operação
+export async function registrarServicoNoBanco(registro, caminhaoAtualizado = null) {
+    const lote = writeBatch(db);
+
+    lote.set(doc(colecaoServicos), JSON.parse(JSON.stringify(registro)));
+
+    if (caminhaoAtualizado) {
+        lote.set(doc(colecao, caminhaoAtualizado.placa), JSON.parse(JSON.stringify(caminhaoAtualizado)));
+    }
+
+    await lote.commit();
+}
+
+export function excluirRegistro(id) {
+    return deleteDoc(doc(colecaoServicos, id));
 }

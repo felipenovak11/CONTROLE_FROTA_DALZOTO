@@ -5,7 +5,10 @@ import {
     observarCaminhoes,
     salvarCaminhao,
     excluirCaminhao,
-    excluirTodos
+    excluirTodos,
+    observarServicos,
+    registrarServicoNoBanco,
+    excluirRegistro
 } from "./banco.js";
 
 /* =========================================================
@@ -69,22 +72,15 @@ class Caminhao {
         this.motorista = dados.motorista ? String(dados.motorista) : "";
         this.km = parseInt(dados.km, 10);
 
-        this.revData = dados.revData;
-        this.revKm = parseInt(dados.revKm, 10);
-        this.revIntKm = parseInt(dados.revIntKm, 10);
-        this.revIntMes = parseInt(dados.revIntMes, 10);
+        // Cada serviço guarda: data e km da última vez + intervalos (km e meses).
+        // Data e km podem ficar vazios (ainda sem registro).
+        SERVICOS.forEach((servico) => {
+            const p = servico.prefixo;
 
-        this.oleoData = dados.oleoData;
-        this.oleoKm = parseInt(dados.oleoKm, 10);
-        this.oleoIntKm = parseInt(dados.oleoIntKm, 10);
-        this.oleoIntMes = parseInt(dados.oleoIntMes, 10);
-
-        // Pneus: caminhões salvos antes dessa versão podem não ter esses dados
-        ["pneuD", "pneuT"].forEach((p) => {
             this[p + "Data"] = dados[p + "Data"] || null;
             this[p + "Km"] = lerNumero(dados[p + "Km"]);
-            this[p + "IntKm"] = lerNumero(dados[p + "IntKm"]);
-            this[p + "IntMes"] = lerNumero(dados[p + "IntMes"]);
+            this[p + "IntKm"] = lerNumero(dados[p + "IntKm"]) ?? servico.padraoKm;
+            this[p + "IntMes"] = lerNumero(dados[p + "IntMes"]) ?? servico.padraoMes;
         });
     }
 
@@ -132,12 +128,17 @@ class Caminhao {
 
 const ORDEM_SITUACAO = { ok: 0, warn: 1, bad: 2 };
 
-// Serviços acompanhados em cada caminhão
+// Serviços acompanhados em cada caminhão (com os intervalos sugeridos).
+// Para incluir outro serviço no futuro, basta acrescentar uma linha aqui.
 const SERVICOS = [
-    { prefixo: "rev", nome: "Revisão" },
-    { prefixo: "oleo", nome: "Troca de óleo" },
-    { prefixo: "pneuD", nome: "Troca de pneus dianteiros" },
-    { prefixo: "pneuT", nome: "Troca de pneus traseiros" }
+    { prefixo: "rev", nome: "Revisão", padraoKm: 20000, padraoMes: 6 },
+    { prefixo: "oleo", nome: "Troca de óleo", padraoKm: 10000, padraoMes: 6 },
+    { prefixo: "filtroOleo", nome: "Troca do filtro de óleo", padraoKm: 10000, padraoMes: 6 },
+    { prefixo: "filtroAr", nome: "Troca do filtro de ar", padraoKm: 30000, padraoMes: 12 },
+    { prefixo: "filtroDiesel", nome: "Troca do filtro de diesel", padraoKm: 20000, padraoMes: 6 },
+    { prefixo: "bateria", nome: "Troca de bateria", padraoKm: 150000, padraoMes: 24 },
+    { prefixo: "pneuD", nome: "Troca de pneus dianteiros", padraoKm: 100000, padraoMes: 24 },
+    { prefixo: "pneuT", nome: "Troca de pneus traseiros", padraoKm: 80000, padraoMes: 24 }
 ];
 
 // Texto vazio vira null; o resto vira número inteiro
@@ -152,6 +153,9 @@ function lerNumero(valor) {
 
 // Lista de caminhões
 const listaDeCaminhoes = [];
+
+// Lista de serviços feitos (com valor, NF e observações)
+const listaDeRegistros = [];
 
 
 // Controla o modo de edição
@@ -184,23 +188,81 @@ const CAMPOS = [
     { chave: "ano", id: "ano", tipo: "ano", rotulo: "o ano", opcional: true },
     { chave: "motorista", id: "motorista", tipo: "texto", rotulo: "o motorista", opcional: true },
     { chave: "km", id: "km", tipo: "km", rotulo: "o km atual" },
-    { chave: "revData", id: "rev-data", tipo: "data", rotulo: "a data da última revisão" },
-    { chave: "revKm", id: "rev-km", tipo: "km", rotulo: "o km da última revisão" },
-    { chave: "revIntKm", id: "rev-int-km", tipo: "intervalo", rotulo: "o intervalo de revisão em km" },
-    { chave: "revIntMes", id: "rev-int-mes", tipo: "intervalo", rotulo: "o intervalo de revisão em meses" },
-    { chave: "oleoData", id: "oleo-data", tipo: "data", rotulo: "a data da última troca de óleo" },
-    { chave: "oleoKm", id: "oleo-km", tipo: "km", rotulo: "o km da última troca de óleo" },
-    { chave: "oleoIntKm", id: "oleo-int-km", tipo: "intervalo", rotulo: "o intervalo de troca de óleo em km" },
-    { chave: "oleoIntMes", id: "oleo-int-mes", tipo: "intervalo", rotulo: "o intervalo de troca de óleo em meses" },
-    { chave: "pneuDData", id: "pneu-d-data", tipo: "data", rotulo: "a data da última troca dos pneus dianteiros" },
-    { chave: "pneuDKm", id: "pneu-d-km", tipo: "km", rotulo: "o km da última troca dos pneus dianteiros" },
-    { chave: "pneuDIntKm", id: "pneu-d-int-km", tipo: "intervalo", rotulo: "o intervalo de troca dos pneus dianteiros em km" },
-    { chave: "pneuDIntMes", id: "pneu-d-int-mes", tipo: "intervalo", rotulo: "o intervalo de troca dos pneus dianteiros em meses" },
-    { chave: "pneuTData", id: "pneu-t-data", tipo: "data", rotulo: "a data da última troca dos pneus traseiros" },
-    { chave: "pneuTKm", id: "pneu-t-km", tipo: "km", rotulo: "o km da última troca dos pneus traseiros" },
-    { chave: "pneuTIntKm", id: "pneu-t-int-km", tipo: "intervalo", rotulo: "o intervalo de troca dos pneus traseiros em km" },
-    { chave: "pneuTIntMes", id: "pneu-t-int-mes", tipo: "intervalo", rotulo: "o intervalo de troca dos pneus traseiros em meses" }
+
+    // Quatro campos para cada serviço
+    ...SERVICOS.flatMap((servico) => {
+        const p = servico.prefixo;
+        const nome = servico.nome.toLowerCase();
+
+        return [
+            { chave: p + "Data", id: p + "-data", tipo: "data", rotulo: `a data da última vez (${nome})`, opcional: true },
+            { chave: p + "Km", id: p + "-km", tipo: "km", rotulo: `o km da última vez (${nome})`, opcional: true },
+            { chave: p + "IntKm", id: p + "-int-km", tipo: "intervalo", rotulo: `o intervalo em km (${nome})` },
+            { chave: p + "IntMes", id: p + "-int-mes", tipo: "intervalo", rotulo: `o intervalo em meses (${nome})` }
+        ];
+    })
 ];
+
+// Cria na tela os campos de cada serviço
+function montarCamposDeServicos() {
+    const area = document.getElementById("servicos-campos");
+
+    const dica = document.createElement("p");
+    dica.className = "dica";
+    dica.textContent = "Para cada serviço, informe quando foi feito pela última vez. " +
+        "Se ainda não há registro, deixe a data e o km em branco e registre depois em “Registrar serviço”.";
+    area.appendChild(dica);
+
+    SERVICOS.forEach((servico) => {
+        const p = servico.prefixo;
+        const fieldset = document.createElement("fieldset");
+        const legenda = document.createElement("legend");
+
+        fieldset.className = "grade";
+        legenda.textContent = servico.nome;
+        fieldset.appendChild(legenda);
+
+        const campos = [
+            { sufixo: "data", rotulo: "Última vez (data):", tipo: "date" },
+            { sufixo: "km", rotulo: "Última vez (km):", tipo: "number", minimo: 0 },
+            { sufixo: "int-km", rotulo: "Repetir a cada (km):", tipo: "number", minimo: 1, padrao: servico.padraoKm },
+            { sufixo: "int-mes", rotulo: "Repetir a cada (meses):", tipo: "number", minimo: 1, padrao: servico.padraoMes }
+        ];
+
+        campos.forEach((campo) => {
+            const grupo = document.createElement("div");
+            const rotulo = document.createElement("label");
+            const input = document.createElement("input");
+
+            grupo.className = "form-group";
+            input.id = `${p}-${campo.sufixo}`;
+            input.type = campo.tipo;
+            rotulo.htmlFor = input.id;
+            rotulo.textContent = campo.rotulo;
+
+            if (campo.tipo === "number") {
+                input.min = campo.minimo;
+                input.step = 1;
+                input.inputMode = "numeric";
+            }
+
+            if (campo.padrao) {
+                // defaultValue faz o reset() do formulário voltar ao padrão
+                input.defaultValue = String(campo.padrao);
+                input.value = String(campo.padrao);
+            }
+
+            grupo.appendChild(rotulo);
+            grupo.appendChild(input);
+            fieldset.appendChild(grupo);
+        });
+
+        area.appendChild(fieldset);
+    });
+}
+
+// Os campos precisam existir antes dos próximos passos (eventos e validação)
+montarCamposDeServicos();
 
 function elementoDoCampo(campo) {
     return document.getElementById(campo.id);
@@ -357,39 +419,217 @@ kmNovoEl.addEventListener("keydown", function (event) {
 
 
 /* =========================================================
-   MODAL PARA REGISTRAR UM SERVIÇO FEITO HOJE
+   MODAL PARA REGISTRAR UM SERVIÇO E O GASTO DELE
    ========================================================= */
 const modalServicoEl = document.getElementById("modal-servico");
 const modalServico = new bootstrap.Modal(modalServicoEl);
+const servicoCaminhaoEl = document.getElementById("servico-caminhao");
 const servicoTipoEl = document.getElementById("servico-tipo");
+const servicoDataEl = document.getElementById("servico-data");
+const servicoKmEl = document.getElementById("servico-km");
+const servicoValorEl = document.getElementById("servico-valor");
+const servicoNfEl = document.getElementById("servico-nf");
+const servicoObsEl = document.getElementById("servico-obs");
 const servicoRotuloEl = document.getElementById("servico-rotulo");
 const servicoOkEl = document.getElementById("servico-ok");
 
-let placaServico = null;
+// Opção para qualquer coisa fora da lista (só entra no controle de gastos)
+const OUTRO = { prefixo: "outro", nome: "Outro serviço (descrever nas observações)" };
 
-SERVICOS.forEach((servico) => {
+[...SERVICOS, OUTRO].forEach((servico) => {
     const opcao = document.createElement("option");
     opcao.value = servico.prefixo;
     opcao.textContent = servico.nome;
     servicoTipoEl.appendChild(opcao);
 });
 
-function abrirModalServico(index) {
-    const caminhao = listaDeCaminhoes[index];
+function formatarMoeda(valor) {
+    return Number(valor || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+}
 
-    placaServico = caminhao.placa;
-    servicoRotuloEl.textContent =
-        `Será registrado hoje (${hoje().toLocaleDateString("pt-BR")}), ` +
-        `com o km atual do caminhão ${caminhao.placa}: ${formatarKm(caminhao.km)}.`;
+// Abre a janela. Com índice (botão da linha), já vem o caminhão marcado;
+// sem índice (botão da seção de gastos), vem o caminhão do filtro, se houver.
+function abrirModalServico(index) {
+    if (listaDeCaminhoes.length === 0) {
+        mostrarToast("Cadastre um caminhão antes de registrar um serviço.", "info");
+        return;
+    }
+
+    const placaEscolhida = index !== undefined ? listaDeCaminhoes[index].placa : gastosCaminhaoEl.value;
+
+    servicoCaminhaoEl.innerHTML = "";
+
+    listaDeCaminhoes.forEach((c) => {
+        servicoCaminhaoEl.appendChild(new Option(`${c.placa} - ${c.modelo}`, c.placa));
+    });
+
+    servicoCaminhaoEl.value = listaDeCaminhoes.some((c) => c.placa === placaEscolhida)
+        ? placaEscolhida
+        : listaDeCaminhoes[0].placa;
+
+    servicoTipoEl.value = SERVICOS[0].prefixo;
+    servicoDataEl.value = paraISO(hoje());
+    servicoDataEl.max = paraISO(hoje());
+    preencherKmDoServico();
+    servicoValorEl.value = "";
+    servicoNfEl.value = "";
+    servicoObsEl.value = "";
+
+    [servicoDataEl, servicoKmEl, servicoValorEl, servicoObsEl].forEach((el) => el.classList.remove("is-invalid"));
+
+    atualizarAvisoDoServico();
 
     modalServico.show();
 }
 
-servicoOkEl.addEventListener("click", function () {
-    const placa = placaServico;
+// O km sugerido é o km atual do caminhão escolhido
+function preencherKmDoServico() {
+    const caminhao = listaDeCaminhoes.find((c) => c.placa === servicoCaminhaoEl.value);
+
+    servicoKmEl.value = caminhao ? caminhao.km : "";
+}
+
+// Mostra, antes de salvar, o que vai acontecer com o serviço do caminhão
+function atualizarAvisoDoServico() {
+    const caminhao = listaDeCaminhoes.find((c) => c.placa === servicoCaminhaoEl.value);
+    const tipo = servicoTipoEl.value;
+    const servico = SERVICOS.find((s) => s.prefixo === tipo);
+    const data = servicoDataEl.value;
+
+    if (!caminhao || !data) {
+        servicoRotuloEl.textContent = "";
+        return;
+    }
+
+    if (!servico) {
+        servicoRotuloEl.textContent =
+            "“Outro serviço” entra só no controle de gastos e não altera as datas do caminhão.";
+        return;
+    }
+
+    const ultima = caminhao[tipo + "Data"];
+
+    if (ultima && data < ultima) {
+        servicoRotuloEl.textContent =
+            `Atenção: este serviço já tem um registro mais recente (${formatarData(ultima)}). ` +
+            "Este registro vai só para o histórico de gastos e não muda a próxima data. " +
+            "Para corrigir a data do caminhão, use Editar.";
+        return;
+    }
+
+    const kmFeito = Number(servicoKmEl.value);
+    const proximaData = somarMeses(data, caminhao[tipo + "IntMes"]).toLocaleDateString("pt-BR");
+    const proximoKm = servicoKmEl.value.trim() !== "" && Number.isInteger(kmFeito)
+        ? ` ou ${formatarKm(kmFeito + caminhao[tipo + "IntKm"])}`
+        : "";
+
+    servicoRotuloEl.textContent =
+        `Vai atualizar o caminhão: ${servico.nome.toLowerCase()}, próxima em ${proximaData}${proximoKm}.`;
+}
+
+servicoCaminhaoEl.addEventListener("change", function () {
+    preencherKmDoServico();
+    atualizarAvisoDoServico();
+});
+
+[servicoTipoEl, servicoDataEl, servicoKmEl].forEach((el) => {
+    el.addEventListener("input", atualizarAvisoDoServico);
+    el.addEventListener("change", atualizarAvisoDoServico);
+});
+
+servicoOkEl.addEventListener("click", async function () {
+    const caminhao = listaDeCaminhoes.find((c) => c.placa === servicoCaminhaoEl.value);
+
+    if (!caminhao) {
+        modalServico.hide();
+        return;
+    }
+
+    function avisar(campo, mensagem) {
+        campo.classList.add("is-invalid");
+        campo.focus();
+        mostrarToast(mensagem, "warning");
+    }
+
+    [servicoDataEl, servicoKmEl, servicoValorEl, servicoObsEl].forEach((el) => el.classList.remove("is-invalid"));
+
+    const tipo = servicoTipoEl.value;
+    const data = servicoDataEl.value;
+    const kmFeito = Number(servicoKmEl.value);
+    const valor = servicoValorEl.value.trim() === "" ? 0 : Number(servicoValorEl.value);
+    const obs = servicoObsEl.value.trim();
+
+    if (!data || lerData(data) > hoje()) {
+        avisar(servicoDataEl, "Informe uma data válida, que não seja no futuro.");
+        return;
+    }
+
+    if (servicoKmEl.value.trim() === "" || !Number.isInteger(kmFeito) || kmFeito < 0) {
+        avisar(servicoKmEl, "Informe o km como número inteiro, maior ou igual a zero.");
+        return;
+    }
+
+    if (!(valor >= 0)) {
+        avisar(servicoValorEl, "Informe um valor válido (zero ou mais).");
+        return;
+    }
+
+    if (tipo === "outro" && !obs) {
+        avisar(servicoObsEl, "Descreva o serviço nas observações.");
+        return;
+    }
+
+    const servico = SERVICOS.find((s) => s.prefixo === tipo);
+
+    const registro = {
+        placa: caminhao.placa,
+        tipo: tipo,
+        tipoNome: servico ? servico.nome : "Outro",
+        data: data,
+        km: kmFeito,
+        valor: Math.round(valor * 100) / 100,
+        nf: servicoNfEl.value.trim(),
+        obs: obs,
+        criadoPor: usuarioEmailEl.textContent
+    };
+
+    // Atualiza o caminhão: km (se for maior) e a última vez do serviço (se for a mais recente)
+    const novo = new Caminhao({ ...caminhao });
+    let mudou = false;
+    let atualizouServico = false;
+
+    if (kmFeito > caminhao.km) {
+        novo.km = kmFeito;
+        mudou = true;
+    }
+
+    if (servico && (!caminhao[tipo + "Data"] || data >= caminhao[tipo + "Data"])) {
+        novo[tipo + "Data"] = data;
+        novo[tipo + "Km"] = kmFeito;
+        mudou = true;
+        atualizouServico = true;
+    }
 
     modalServico.hide();
-    registrarServico(placa, servicoTipoEl.value);
+
+    try {
+        await registrarServicoNoBanco(registro, mudou ? novo : null);
+
+        const gasto = registro.valor > 0 ? ` (${formatarMoeda(registro.valor)})` : "";
+        let aviso = "";
+
+        if (servico && atualizouServico) {
+            const proxima = somarMeses(data, novo[tipo + "IntMes"]).toLocaleDateString("pt-BR");
+
+            aviso = ` Próxima: ${proxima} ou ${formatarKm(kmFeito + novo[tipo + "IntKm"])}.`;
+        } else if (servico) {
+            aviso = " A data do caminhão não mudou, pois já existe um registro mais recente.";
+        }
+
+        mostrarToast(`${registro.tipoNome} registrada para ${caminhao.placa}${gasto}.${aviso}`, "success");
+    } catch (erro) {
+        falhaBanco(erro);
+    }
 });
 
 
@@ -406,8 +646,9 @@ const btnEntrarEl = document.getElementById("btn-entrar");
 const btnSairEl = document.getElementById("btn-sair");
 const usuarioEmailEl = document.getElementById("usuario-email");
 
-// Função que para de observar o banco (usada ao sair)
+// Funções que param de observar o banco (usadas ao sair)
 let pararObservacao = null;
+let pararObservacaoServicos = null;
 
 
 // Avisa o usuário quando o banco recusa ou falha
@@ -457,6 +698,7 @@ function aoReceberCaminhoes(lista) {
     }
 
     atualizarInterface();
+    renderizarGastos();
 }
 
 
@@ -501,8 +743,14 @@ function iniciarSistema() {
             pararObservacao = null;
         }
 
+        if (pararObservacaoServicos) {
+            pararObservacaoServicos();
+            pararObservacaoServicos = null;
+        }
+
         if (!usuario) {
             listaDeCaminhoes.length = 0;
+            listaDeRegistros.length = 0;
             sairDoModoEdicao();
 
             appEl.hidden = true;
@@ -515,6 +763,7 @@ function iniciarSistema() {
         usuarioEmailEl.textContent = usuario.email;
 
         pararObservacao = observarCaminhoes(aoReceberCaminhoes, falhaBanco);
+        pararObservacaoServicos = observarServicos(aoReceberRegistros, falhaBanco);
     });
 }
 
@@ -612,14 +861,25 @@ function validarFormulario() {
         }
     }
 
-    // O km de um serviço já feito não pode ser maior que o km atual
+    // Data e km da última vez andam juntos; o km não pode passar do km atual
     for (const servico of SERVICOS) {
-        if (dados[servico.prefixo + "Km"] > dados.km) {
-            const campoKm = CAMPOS.find((c) => c.chave === servico.prefixo + "Km");
+        const p = servico.prefixo;
+        const temData = dados[p + "Data"] !== "";
+        const temKm = dados[p + "Km"] !== "";
+
+        if (temData !== temKm) {
+            const faltando = CAMPOS.find((c) => c.chave === p + (temData ? "Km" : "Data"));
+
+            invalidarCampo(elementoDoCampo(faltando), `Informe também ${faltando.rotulo}, ou deixe os dois em branco.`);
+            return null;
+        }
+
+        if (temKm && dados[p + "Km"] > dados.km) {
+            const campoKm = CAMPOS.find((c) => c.chave === p + "Km");
 
             invalidarCampo(
                 elementoDoCampo(campoKm),
-                `O km da ${servico.nome.toLowerCase()} não pode ser maior que o km atual.`
+                `O km da última vez (${servico.nome.toLowerCase()}) não pode ser maior que o km atual.`
             );
             return null;
         }
@@ -631,10 +891,10 @@ function validarFormulario() {
 
 // Valores padrão do formulário (intervalos comuns e datas de hoje)
 function preencherPadroes() {
-    document.getElementById("rev-int-km").value = 20000;
-    document.getElementById("rev-int-mes").value = 6;
-    document.getElementById("oleo-int-km").value = 10000;
-    document.getElementById("oleo-int-mes").value = 6;
+    SERVICOS.forEach((servico) => {
+        document.getElementById(`${servico.prefixo}-int-km`).value = servico.padraoKm;
+        document.getElementById(`${servico.prefixo}-int-mes`).value = servico.padraoMes;
+    });
 }
 
 
@@ -736,7 +996,7 @@ function removerCaminhao(index) {
 
     pedirConfirmacao({
         titulo: "Remover caminhão",
-        mensagem: `Deseja remover o caminhão ${caminhao.placa} (${caminhao.modelo})? Esta ação não pode ser desfeita.`,
+        mensagem: `Deseja remover o caminhão ${caminhao.placa} (${caminhao.modelo})? Esta ação não pode ser desfeita. Os gastos registrados desse caminhão continuam salvos.`,
         textoBotao: "Remover",
         aoConfirmar: async function () {
             try {
@@ -752,24 +1012,6 @@ function removerCaminhao(index) {
             }
         }
     });
-}
-
-
-// Registra que o serviço foi feito hoje, no km atual do caminhão
-async function registrarServico(placa, prefixo) {
-    const caminhao = listaDeCaminhoes.find((c) => c.placa === placa);
-
-    if (!caminhao) {
-        return;
-    }
-
-    const nome = SERVICOS.find((servico) => servico.prefixo === prefixo).nome;
-    const atualizado = new Caminhao({ ...caminhao });
-
-    atualizado[prefixo + "Data"] = paraISO(hoje());
-    atualizado[prefixo + "Km"] = caminhao.km;
-
-    await gravar(atualizado, `${nome} de ${placa} registrada em ${formatarKm(caminhao.km)}.`);
 }
 
 
@@ -864,27 +1106,34 @@ function criarDetalhe(texto) {
 }
 
 
-// Célula de um serviço: último registro, próximo vencimento, prazos e selo
-function criarCelulaServico(caminhao, servico) {
-    const celula = document.createElement("td");
+// Bloco de um serviço: nome, selo de situação, próxima vez, prazos e última vez
+function criarBlocoServico(caminhao, servico) {
+    const bloco = document.createElement("div");
+    const titulo = document.createElement("strong");
     const p = servico.prefixo;
-
-    celula.dataset.rotulo = servico.nome;
-
     const calculo = caminhao.calcularServico(p);
 
+    bloco.className = "servico-bloco";
+    titulo.textContent = servico.nome;
+    bloco.appendChild(titulo);
+
     if (!calculo) {
-        celula.appendChild(criarDetalhe("Sem registro. Clique em Editar para informar."));
-        return celula;
+        bloco.appendChild(criarDetalhe("Sem registro. Use “Registrar serviço” ou Editar."));
+        return bloco;
     }
 
-    celula.appendChild(criarDetalhe(
-        `Última: ${formatarData(caminhao[p + "Data"])} aos ${formatarKm(caminhao[p + "Km"])}`
-    ));
+    const estilos = {
+        ok: ["success", "Em dia"],
+        warn: ["warning", "Atenção"],
+        bad: ["danger", "Vencida"]
+    };
 
-    const proxima = document.createElement("strong");
-    proxima.textContent = `Próxima: ${formatarData(calculo.proxData)} ou ${formatarKm(calculo.proxKm)}`;
-    celula.appendChild(proxima);
+    const selo = document.createElement("span");
+    selo.className = `badge text-bg-${estilos[calculo.situacao][0]} ms-2`;
+    selo.textContent = estilos[calculo.situacao][1];
+    bloco.appendChild(selo);
+
+    bloco.appendChild(criarDetalhe(`Próxima: ${formatarData(calculo.proxData)} ou ${formatarKm(calculo.proxKm)}`));
 
     let prazoDias;
 
@@ -900,18 +1149,47 @@ function criarCelulaServico(caminhao, servico) {
         ? `passou ${formatarKm(-calculo.kmRestante)}`
         : `faltam ${formatarKm(calculo.kmRestante)}`;
 
-    celula.appendChild(criarDetalhe(`${prazoDias}; ${prazoKm}`));
+    bloco.appendChild(criarDetalhe(`${prazoDias}; ${prazoKm}`));
+    bloco.appendChild(criarDetalhe(`Última: ${formatarData(caminhao[p + "Data"])} aos ${formatarKm(caminhao[p + "Km"])}`));
 
-    const selo = document.createElement("span");
-    const estilos = {
-        ok: ["success", "Em dia"],
-        warn: ["warning", "Atenção"],
-        bad: ["danger", "Vencida"]
-    };
+    return bloco;
+}
 
-    selo.className = `badge text-bg-${estilos[calculo.situacao][0]} mt-1`;
-    selo.textContent = estilos[calculo.situacao][1];
-    celula.appendChild(selo);
+
+// Célula "Serviços": vencidos e em atenção aparecem; o resto fica recolhido
+function criarCelulaServicos(caminhao) {
+    const celula = document.createElement("td");
+    const grupos = { bad: [], warn: [], ok: [], sem: [] };
+
+    celula.dataset.rotulo = "Serviços";
+    celula.classList.add("celula-servicos");
+
+    SERVICOS.forEach((servico) => {
+        const calculo = caminhao.calcularServico(servico.prefixo);
+
+        grupos[calculo ? calculo.situacao : "sem"].push(servico);
+    });
+
+    [...grupos.bad, ...grupos.warn].forEach((servico) => {
+        celula.appendChild(criarBlocoServico(caminhao, servico));
+    });
+
+    const resto = [...grupos.ok, ...grupos.sem];
+
+    if (resto.length > 0) {
+        const detalhes = document.createElement("details");
+        const resumo = document.createElement("summary");
+
+        resumo.textContent = `${grupos.ok.length} em dia` +
+            (grupos.sem.length > 0 ? `, ${grupos.sem.length} sem registro` : "") + " (ver)";
+        detalhes.appendChild(resumo);
+
+        resto.forEach((servico) => {
+            detalhes.appendChild(criarBlocoServico(caminhao, servico));
+        });
+
+        celula.appendChild(detalhes);
+    }
 
     return celula;
 }
@@ -950,7 +1228,7 @@ function renderizarTabela() {
         const linhaVazia = document.createElement("tr");
         const celulaVazia = document.createElement("td");
 
-        celulaVazia.colSpan = 7;
+        celulaVazia.colSpan = 4;
         celulaVazia.classList.add("mensagem-vazia");
         celulaVazia.textContent = listaDeCaminhoes.length === 0
             ? "Nenhum caminhão cadastrado. Preencha o formulário acima para adicionar o primeiro."
@@ -1013,9 +1291,7 @@ function renderizarTabela() {
         linha.appendChild(celulaCaminhao);
         linha.appendChild(criarCelula(formatarKm(caminhao.km), "Km atual"));
 
-        SERVICOS.forEach((servico) => {
-            linha.appendChild(criarCelulaServico(caminhao, servico));
-        });
+        linha.appendChild(criarCelulaServicos(caminhao));
 
         linha.appendChild(celulaAcoes);
 
@@ -1181,6 +1457,215 @@ function exportarCsv() {
 }
 
 btnExportarEl.addEventListener("click", exportarCsv);
+
+
+/* =========================================================
+   CONTROLE DE GASTOS
+   ========================================================= */
+const gastosCaminhaoEl = document.getElementById("gastos-caminhao");
+const gastosPeriodoEl = document.getElementById("gastos-periodo");
+const gastosResumoEl = document.getElementById("gastos-resumo");
+const gastosBodyEl = document.querySelector("#tabela-gastos tbody");
+const btnExportarGastosEl = document.getElementById("btn-exportar-gastos");
+
+// Chamada toda vez que o banco manda a lista de serviços atualizada
+function aoReceberRegistros(lista) {
+    listaDeRegistros.length = 0;
+
+    lista.forEach((registro) => {
+        listaDeRegistros.push(registro);
+    });
+
+    // Mais recentes primeiro
+    listaDeRegistros.sort((a, b) => b.data.localeCompare(a.data) || (b.km - a.km));
+
+    renderizarGastos();
+}
+
+// Início e fim do período escolhido (datas no formato aaaa-mm-dd)
+function intervaloDoPeriodo(periodo) {
+    const agora = hoje();
+    const ano = agora.getFullYear();
+    const mes = agora.getMonth();
+
+    if (periodo === "mes") {
+        return [paraISO(new Date(ano, mes, 1)), paraISO(new Date(ano, mes + 1, 0))];
+    }
+
+    if (periodo === "mes-passado") {
+        return [paraISO(new Date(ano, mes - 1, 1)), paraISO(new Date(ano, mes, 0))];
+    }
+
+    if (periodo === "ano") {
+        return [`${ano}-01-01`, `${ano}-12-31`];
+    }
+
+    return ["0000-01-01", "9999-12-31"];
+}
+
+function obterRegistrosFiltrados() {
+    const placa = gastosCaminhaoEl.value;
+    const [inicio, fim] = intervaloDoPeriodo(gastosPeriodoEl.value);
+
+    return listaDeRegistros.filter((registro) => {
+        return (!placa || registro.placa === placa) && registro.data >= inicio && registro.data <= fim;
+    });
+}
+
+// Lista as placas no filtro (inclusive de caminhões removidos que ainda têm gastos)
+function atualizarOpcoesDeCaminhao() {
+    const escolhida = gastosCaminhaoEl.value;
+    const placas = new Set([
+        ...listaDeCaminhoes.map((c) => c.placa),
+        ...listaDeRegistros.map((r) => r.placa)
+    ]);
+
+    gastosCaminhaoEl.innerHTML = "";
+    gastosCaminhaoEl.appendChild(new Option("Todos os caminhões", ""));
+
+    [...placas].sort().forEach((placa) => {
+        gastosCaminhaoEl.appendChild(new Option(placa, placa));
+    });
+
+    gastosCaminhaoEl.value = placas.has(escolhida) ? escolhida : "";
+}
+
+function renderizarGastos() {
+    atualizarOpcoesDeCaminhao();
+
+    const registros = obterRegistrosFiltrados();
+    const total = registros.reduce((soma, registro) => soma + Number(registro.valor || 0), 0);
+
+    // Resumo: total e total por tipo de serviço
+    gastosResumoEl.innerHTML = "";
+
+    const totalEl = document.createElement("strong");
+    totalEl.className = "gastos-total";
+    totalEl.textContent = `Total: ${formatarMoeda(total)} em ${registros.length} registro(s)`;
+    gastosResumoEl.appendChild(totalEl);
+
+    const porServico = {};
+
+    registros.forEach((registro) => {
+        porServico[registro.tipoNome] = (porServico[registro.tipoNome] || 0) + Number(registro.valor || 0);
+    });
+
+    Object.entries(porServico)
+        .sort((a, b) => b[1] - a[1])
+        .forEach(([nome, valor]) => {
+            const chip = document.createElement("span");
+            chip.className = "chip";
+            chip.textContent = `${nome}: ${formatarMoeda(valor)}`;
+            gastosResumoEl.appendChild(chip);
+        });
+
+    // Tabela
+    gastosBodyEl.innerHTML = "";
+
+    if (registros.length === 0) {
+        const linhaVazia = document.createElement("tr");
+        const celulaVazia = document.createElement("td");
+
+        celulaVazia.colSpan = 8;
+        celulaVazia.classList.add("mensagem-vazia");
+        celulaVazia.textContent = "Nenhum serviço registrado neste filtro. Use “Registrar serviço” em um caminhão.";
+
+        linhaVazia.appendChild(celulaVazia);
+        gastosBodyEl.appendChild(linhaVazia);
+        return;
+    }
+
+    registros.forEach((registro) => {
+        const linha = document.createElement("tr");
+
+        linha.appendChild(criarCelula(formatarData(registro.data), "Data"));
+        linha.appendChild(criarCelula(registro.placa, "Caminhão"));
+        linha.appendChild(criarCelula(registro.tipoNome, "Serviço"));
+        linha.appendChild(criarCelula(formatarKm(registro.km), "Km"));
+        linha.appendChild(criarCelula(formatarMoeda(registro.valor), "Valor"));
+        linha.appendChild(criarCelula(registro.nf || "-", "NF"));
+        linha.appendChild(criarCelula(registro.obs || "-", "Observações"));
+
+        const celulaAcao = document.createElement("td");
+
+        celulaAcao.appendChild(criarBotaoAcao("Excluir", "btn-remover",
+            `Excluir o registro de ${registro.tipoNome} de ${registro.placa}`,
+            function () {
+                pedirConfirmacao({
+                    titulo: "Excluir registro",
+                    mensagem: `Excluir o registro "${registro.tipoNome}" de ${registro.placa} em ${formatarData(registro.data)}? ` +
+                        "As datas de próxima vez do caminhão não mudam.",
+                    textoBotao: "Excluir",
+                    aoConfirmar: async function () {
+                        try {
+                            await excluirRegistro(registro.id);
+                            mostrarToast("Registro excluído.", "danger");
+                        } catch (erro) {
+                            falhaBanco(erro);
+                        }
+                    }
+                });
+            }));
+
+        linha.appendChild(celulaAcao);
+        gastosBodyEl.appendChild(linha);
+    });
+}
+
+gastosCaminhaoEl.addEventListener("change", renderizarGastos);
+gastosPeriodoEl.addEventListener("change", renderizarGastos);
+
+
+// Exporta os gastos que estão na tela (respeita os filtros)
+function exportarGastosCsv() {
+    const registros = obterRegistrosFiltrados();
+
+    if (registros.length === 0) {
+        mostrarToast("Não há gastos para exportar neste filtro.", "info");
+        return;
+    }
+
+    const total = registros.reduce((soma, registro) => soma + Number(registro.valor || 0), 0);
+    const dinheiro = (valor) => Number(valor || 0).toFixed(2).replace(".", ",");
+
+    const cabecalho = ["Data", "Placa", "Serviço", "Km", "Valor (R$)", "NF", "Observações", "Registrado por"];
+    const linhas = registros.map((registro) => [
+        formatarData(registro.data),
+        registro.placa,
+        registro.tipoNome,
+        registro.km,
+        dinheiro(registro.valor),
+        registro.nf || "",
+        registro.obs || "",
+        registro.criadoPor || ""
+    ]);
+
+    linhas.push(["", "", "TOTAL", "", dinheiro(total), "", "", ""]);
+
+    const texto = [cabecalho, ...linhas]
+        .map((linha) => linha.map(celulaCsv).join(";"))
+        .join("\r\n");
+
+    const arquivo = new Blob(["\ufeff" + texto], { type: "text/csv;charset=utf-8" });
+    const link = document.createElement("a");
+
+    link.href = URL.createObjectURL(arquivo);
+    link.download = `gastos-${paraISO(hoje())}.csv`;
+    link.click();
+
+    setTimeout(function () {
+        URL.revokeObjectURL(link.href);
+    }, 1000);
+
+    mostrarToast(`${registros.length} registro(s) exportado(s).`, "success");
+}
+
+btnExportarGastosEl.addEventListener("click", exportarGastosCsv);
+
+// Botão da seção de gastos: registrar um serviço sem passar pela linha do caminhão
+document.getElementById("btn-novo-servico").addEventListener("click", function () {
+    abrirModalServico();
+});
 
 
 // Inicialização do sistema
