@@ -612,3 +612,9 @@ button:focus-visible {
         min-width: 0;
     }
 }
+
+/* Prazo vencido em destaque */
+.detalhe.vencido {
+    color: #b91c1c;
+    font-weight: bold;
+}

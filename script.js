@@ -81,6 +81,12 @@ class Caminhao {
             this[p + "Km"] = lerNumero(dados[p + "Km"]);
             this[p + "IntKm"] = lerNumero(dados[p + "IntKm"]) ?? servico.padraoKm;
             this[p + "IntMes"] = lerNumero(dados[p + "IntMes"]) ?? servico.padraoMes;
+
+            // Data da próxima vez definida à mão (vazia = calcula pelo intervalo em meses)
+            this[p + "ProxData"] = dados[p + "ProxData"] || null;
+
+            // Km da próxima vez definido à mão (vazio = último km + intervalo em km)
+            this[p + "ProxKm"] = lerNumero(dados[p + "ProxKm"]);
         });
     }
 
@@ -92,8 +98,12 @@ class Caminhao {
             return null;
         }
 
-        const proxData = somarMeses(this[prefixo + "Data"], this[prefixo + "IntMes"]);
-        const proxKm = this[prefixo + "Km"] + this[prefixo + "IntKm"];
+        // A data definida à mão vale no lugar da calculada pelo intervalo em meses
+        const proxData = this[prefixo + "ProxData"]
+            ? lerData(this[prefixo + "ProxData"])
+            : somarMeses(this[prefixo + "Data"], this[prefixo + "IntMes"]);
+        // O km definido à mão vale no lugar do calculado pelo intervalo em km
+        const proxKm = this[prefixo + "ProxKm"] ?? (this[prefixo + "Km"] + this[prefixo + "IntKm"]);
 
         const dias = Math.round((proxData - hoje()) / MS_POR_DIA);
         const kmRestante = proxKm - this.km;
@@ -198,7 +208,9 @@ const CAMPOS = [
             { chave: p + "Data", id: p + "-data", tipo: "data", rotulo: `a data da última vez (${nome})`, opcional: true },
             { chave: p + "Km", id: p + "-km", tipo: "km", rotulo: `o km da última vez (${nome})`, opcional: true },
             { chave: p + "IntKm", id: p + "-int-km", tipo: "intervalo", rotulo: `o intervalo em km (${nome})` },
-            { chave: p + "IntMes", id: p + "-int-mes", tipo: "intervalo", rotulo: `o intervalo em meses (${nome})` }
+            { chave: p + "IntMes", id: p + "-int-mes", tipo: "intervalo", rotulo: `o intervalo em meses (${nome})` },
+            { chave: p + "ProxData", id: p + "-prox", tipo: "dataLivre", rotulo: `a data da próxima vez (${nome})`, opcional: true },
+            { chave: p + "ProxKm", id: p + "-prox-km", tipo: "km", rotulo: `o km da próxima vez (${nome})`, opcional: true }
         ];
     })
 ];
@@ -226,7 +238,9 @@ function montarCamposDeServicos() {
             { sufixo: "data", rotulo: "Última vez (data):", tipo: "date" },
             { sufixo: "km", rotulo: "Última vez (km):", tipo: "number", minimo: 0 },
             { sufixo: "int-km", rotulo: "Repetir a cada (km):", tipo: "number", minimo: 1, padrao: servico.padraoKm },
-            { sufixo: "int-mes", rotulo: "Repetir a cada (meses):", tipo: "number", minimo: 1, padrao: servico.padraoMes }
+            { sufixo: "int-mes", rotulo: "Repetir a cada (meses):", tipo: "number", minimo: 1, padrao: servico.padraoMes },
+            { sufixo: "prox", rotulo: "Próxima vez (data, opcional):", tipo: "date" },
+            { sufixo: "prox-km", rotulo: "Próxima vez (km, opcional):", tipo: "number", minimo: 0 }
         ];
 
         campos.forEach((campo) => {
@@ -430,6 +444,8 @@ const servicoKmEl = document.getElementById("servico-km");
 const servicoValorEl = document.getElementById("servico-valor");
 const servicoNfEl = document.getElementById("servico-nf");
 const servicoObsEl = document.getElementById("servico-obs");
+const servicoProxEl = document.getElementById("servico-prox");
+const servicoProxKmEl = document.getElementById("servico-prox-km");
 const servicoRotuloEl = document.getElementById("servico-rotulo");
 const servicoOkEl = document.getElementById("servico-ok");
 
@@ -474,8 +490,10 @@ function abrirModalServico(index) {
     servicoValorEl.value = "";
     servicoNfEl.value = "";
     servicoObsEl.value = "";
+    servicoProxEl.value = "";
+    servicoProxKmEl.value = "";
 
-    [servicoDataEl, servicoKmEl, servicoValorEl, servicoObsEl].forEach((el) => el.classList.remove("is-invalid"));
+    [servicoDataEl, servicoKmEl, servicoValorEl, servicoObsEl, servicoProxEl, servicoProxKmEl].forEach((el) => el.classList.remove("is-invalid"));
 
     atualizarAvisoDoServico();
 
@@ -495,6 +513,17 @@ function atualizarAvisoDoServico() {
     const tipo = servicoTipoEl.value;
     const servico = SERVICOS.find((s) => s.prefixo === tipo);
     const data = servicoDataEl.value;
+
+    // A próxima data só faz sentido para os serviços da lista, e nunca antes da data do serviço
+    servicoProxEl.disabled = !servico;
+    servicoProxKmEl.disabled = !servico;
+    servicoProxEl.min = data || "";
+    servicoProxKmEl.min = servicoKmEl.value || "0";
+
+    if (!servico) {
+        servicoProxEl.value = "";
+        servicoProxKmEl.value = "";
+    }
 
     if (!caminhao || !data) {
         servicoRotuloEl.textContent = "";
@@ -518,10 +547,17 @@ function atualizarAvisoDoServico() {
     }
 
     const kmFeito = Number(servicoKmEl.value);
-    const proximaData = somarMeses(data, caminhao[tipo + "IntMes"]).toLocaleDateString("pt-BR");
-    const proximoKm = servicoKmEl.value.trim() !== "" && Number.isInteger(kmFeito)
-        ? ` ou ${formatarKm(kmFeito + caminhao[tipo + "IntKm"])}`
-        : "";
+    const proximaData = servicoProxEl.value
+        ? formatarData(servicoProxEl.value)
+        : somarMeses(data, caminhao[tipo + "IntMes"]).toLocaleDateString("pt-BR");
+    const kmManual = servicoProxKmEl.value.trim() !== "" ? Number(servicoProxKmEl.value) : null;
+    let proximoKm = "";
+
+    if (kmManual !== null && Number.isInteger(kmManual)) {
+        proximoKm = ` ou ${formatarKm(kmManual)}`;
+    } else if (servicoKmEl.value.trim() !== "" && Number.isInteger(kmFeito)) {
+        proximoKm = ` ou ${formatarKm(kmFeito + caminhao[tipo + "IntKm"])}`;
+    }
 
     servicoRotuloEl.textContent =
         `Vai atualizar o caminhão: ${servico.nome.toLowerCase()}, próxima em ${proximaData}${proximoKm}.`;
@@ -532,7 +568,7 @@ servicoCaminhaoEl.addEventListener("change", function () {
     atualizarAvisoDoServico();
 });
 
-[servicoTipoEl, servicoDataEl, servicoKmEl].forEach((el) => {
+[servicoTipoEl, servicoDataEl, servicoKmEl, servicoProxEl, servicoProxKmEl].forEach((el) => {
     el.addEventListener("input", atualizarAvisoDoServico);
     el.addEventListener("change", atualizarAvisoDoServico);
 });
@@ -551,7 +587,7 @@ servicoOkEl.addEventListener("click", async function () {
         mostrarToast(mensagem, "warning");
     }
 
-    [servicoDataEl, servicoKmEl, servicoValorEl, servicoObsEl].forEach((el) => el.classList.remove("is-invalid"));
+    [servicoDataEl, servicoKmEl, servicoValorEl, servicoObsEl, servicoProxEl, servicoProxKmEl].forEach((el) => el.classList.remove("is-invalid"));
 
     const tipo = servicoTipoEl.value;
     const data = servicoDataEl.value;
@@ -580,6 +616,20 @@ servicoOkEl.addEventListener("click", async function () {
     }
 
     const servico = SERVICOS.find((s) => s.prefixo === tipo);
+    const proxData = servicoProxEl.value;
+
+    if (servico && proxData && proxData < data) {
+        avisar(servicoProxEl, "A próxima data não pode ser antes da data do serviço.");
+        return;
+    }
+
+    const proxKmTexto = servicoProxKmEl.value.trim();
+    const proxKm = proxKmTexto === "" ? null : Number(proxKmTexto);
+
+    if (servico && proxKm !== null && (!Number.isInteger(proxKm) || proxKm < kmFeito)) {
+        avisar(servicoProxKmEl, "O próximo km deve ser um número inteiro, não menor que o km do serviço.");
+        return;
+    }
 
     const registro = {
         placa: caminhao.placa,
@@ -606,6 +656,8 @@ servicoOkEl.addEventListener("click", async function () {
     if (servico && (!caminhao[tipo + "Data"] || data >= caminhao[tipo + "Data"])) {
         novo[tipo + "Data"] = data;
         novo[tipo + "Km"] = kmFeito;
+        novo[tipo + "ProxData"] = proxData || null;
+        novo[tipo + "ProxKm"] = proxKm;
         mudou = true;
         atualizouServico = true;
     }
@@ -619,9 +671,11 @@ servicoOkEl.addEventListener("click", async function () {
         let aviso = "";
 
         if (servico && atualizouServico) {
-            const proxima = somarMeses(data, novo[tipo + "IntMes"]).toLocaleDateString("pt-BR");
+            const proxima = proxData
+                ? formatarData(proxData)
+                : somarMeses(data, novo[tipo + "IntMes"]).toLocaleDateString("pt-BR");
 
-            aviso = ` Próxima: ${proxima} ou ${formatarKm(kmFeito + novo[tipo + "IntKm"])}.`;
+            aviso = ` Próxima: ${proxima} ou ${formatarKm(proxKm !== null ? proxKm : kmFeito + novo[tipo + "IntKm"])}.`;
         } else if (servico) {
             aviso = " A data do caminhão não mudou, pois já existe um registro mais recente.";
         }
@@ -883,6 +937,52 @@ function validarFormulario() {
             );
             return null;
         }
+
+        const prox = dados[p + "ProxData"];
+
+        if (prox) {
+            const campoProx = CAMPOS.find((c) => c.chave === p + "ProxData");
+
+            if (!temData) {
+                invalidarCampo(elementoDoCampo(campoProx), "Informe a data e o km da última vez antes de definir a próxima data.");
+                return null;
+            }
+
+            if (prox < dados[p + "Data"]) {
+                invalidarCampo(elementoDoCampo(campoProx), "A próxima data não pode ser antes da última vez.");
+                return null;
+            }
+        }
+
+        const proxKm = dados[p + "ProxKm"];
+
+        if (proxKm !== "") {
+            const campoProxKm = CAMPOS.find((c) => c.chave === p + "ProxKm");
+
+            if (!temKm) {
+                invalidarCampo(elementoDoCampo(campoProxKm), "Informe a data e o km da última vez antes de definir o próximo km.");
+                return null;
+            }
+
+            if (proxKm < dados[p + "Km"]) {
+                invalidarCampo(elementoDoCampo(campoProxKm), "O próximo km não pode ser menor que o km da última vez.");
+                return null;
+            }
+        }
+    }
+
+    // Aviso (não bloqueia): se o caminhão rodou mais que o dobro do intervalo desde a última vez,
+    // o serviço já nasce vencido, o que costuma ser erro de digitação nos km
+    const suspeitos = SERVICOS.filter((servico) => {
+        const p = servico.prefixo;
+
+        return dados[p + "Km"] !== "" && dados.km - dados[p + "Km"] > 2 * dados[p + "IntKm"];
+    });
+
+    if (suspeitos.length > 0) {
+        const nomes = suspeitos.map((servico) => servico.nome.toLowerCase()).join(", ");
+
+        mostrarToast(`Confira os km: o caminhão já rodou mais que o dobro do intervalo desde a última vez (${nomes}). Esses serviços vão aparecer como vencidos.`, "warning");
     }
 
     return dados;
@@ -1130,10 +1230,21 @@ function criarBlocoServico(caminhao, servico) {
 
     const selo = document.createElement("span");
     selo.className = `badge text-bg-${estilos[calculo.situacao][0]} ms-2`;
-    selo.textContent = estilos[calculo.situacao][1];
+    let textoSelo = estilos[calculo.situacao][1];
+
+    if (calculo.situacao === "bad") {
+        const porData = calculo.dias < 0;
+        const porKm = calculo.kmRestante < 0;
+
+        textoSelo = `Vencida por ${porData && porKm ? "data e km" : porData ? "data" : "km"}`;
+    }
+
+    selo.textContent = textoSelo;
     bloco.appendChild(selo);
 
-    bloco.appendChild(criarDetalhe(`Próxima: ${formatarData(calculo.proxData)} ou ${formatarKm(calculo.proxKm)}`));
+    const definidaPorVoce = caminhao[p + "ProxData"] || caminhao[p + "ProxKm"] !== null ? " (definida por você)" : "";
+
+    bloco.appendChild(criarDetalhe(`Próxima: ${formatarData(calculo.proxData)} ou ${formatarKm(calculo.proxKm)}${definidaPorVoce}`));
 
     let prazoDias;
 
@@ -1146,10 +1257,22 @@ function criarBlocoServico(caminhao, servico) {
     }
 
     const prazoKm = calculo.kmRestante < 0
-        ? `passou ${formatarKm(-calculo.kmRestante)}`
+        ? `passou ${formatarKm(-calculo.kmRestante)} do limite`
         : `faltam ${formatarKm(calculo.kmRestante)}`;
 
-    bloco.appendChild(criarDetalhe(`${prazoDias}; ${prazoKm}`));
+    const linhaData = criarDetalhe(`Por data: ${prazoDias}`);
+    const linhaKm = criarDetalhe(`Por km: ${prazoKm}`);
+
+    if (calculo.dias < 0) {
+        linhaData.classList.add("vencido");
+    }
+
+    if (calculo.kmRestante < 0) {
+        linhaKm.classList.add("vencido");
+    }
+
+    bloco.appendChild(linhaData);
+    bloco.appendChild(linhaKm);
     bloco.appendChild(criarDetalhe(`Última: ${formatarData(caminhao[p + "Data"])} aos ${formatarKm(caminhao[p + "Km"])}`));
 
     return bloco;
